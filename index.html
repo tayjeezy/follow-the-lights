@@ -292,12 +292,16 @@ function setHow(h){how=h;picked=true;$('play').classList.remove('choosing');draw
 $('howWait').onclick=()=>setHow('wait');$('howBeat').onclick=()=>setHow('beat');drawHow();
 const nowBps=()=>song.bpm/60*+$('speed').value;
 $('speed').addEventListener('change',()=>{$('speed').blur();if(mode==='beat')start('beat')});
-function beatStart(){const bar=steps.bar||4,pick=steps.pick||0,p=bar%3===0&&song.bpm>=140?3:song.bpm>=170?2:1,k=p/nowBps()>1?2:4,t0=steps[0].t;
+function click(wait,n,vol){ac??=new AudioContext();ac.resume();const t=ac.currentTime+Math.max(0,wait-Math.min(.1,ac.outputLatency||0)),o=ac.createOscillator(),v=ac.createGain();o.frequency.value=440*2**((n-69)/12);v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(vol,t+.003);v.gain.exponentialRampToValueAtTime(.0005,t+.07);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.08)}
+function beatStart(){const bar=steps.bar||4,pick=steps.pick||0,p=song.name==='Für Elise'?2:bar%3===0&&song.bpm>=140?3:song.bpm>=170?2:1,free=mine.includes(song)&&!song.parts,k=p/nowBps()>1?2:4,t0=steps[0].t;
  let b=pick+p*Math.ceil((t0-k*p-pick)/p-1e-6);pos=b-.6*nowBps();
- B={p,bar,pick,beat:b,from:b,t0,flash:0,count:0,r:steps.map(()=>({})),cue:[],cueAt:-1,score:0,sum:0,run:0,long:0,wrong:0,got:[0,0,0],miss:0,early:0,late:0,pops:[],v:$('speed').value,best:(who?who.best:best)[beatKey(song,$('speed').value)]||0,total:steps.reduce((a,x)=>a+new Set(x.ns).size,0)}}
+ const onBeat=steps.filter(x=>Math.abs(x.t-b-Math.round(x.t-b))<.02).length/steps.length,u=p===1&&onBeat<.75&&song.bpm<=132?.5:1; // busy songs get soft half-beat ticks
+ B={u,p,bar:steps.bar||0,pick,free,beat:b,sub:b,from:b,t0,flash:0,count:0,r:steps.map(()=>({})),cue:[],cueAt:-1,score:0,sum:0,run:0,long:0,wrong:0,got:[0,0,0],miss:0,early:0,late:0,pops:[],v:$('speed').value,best:(who?who.best:best)[beatKey(song,$('speed').value)]||0,total:steps.reduce((a,x)=>a+new Set(x.ns).size,0)}}
 const beatOpen=i=>steps[i].ns.some(n=>B.r[i][n]===undefined);
 function beatTick(dt,bps){pos+=dt*bps;B.flash=Math.max(0,B.flash-dt*4);
- while(B.beat<=pos){const first=Math.abs((B.beat-B.pick)%B.bar)<.01,lead=B.beat<B.t0-.01;if(B.beat<=steps.at(-1).t+steps.at(-1).d)tone(first?91:86,.04,lead?.16:.07,true);B.flash=1;if(lead)B.count++;B.beat+=B.p}
+ while(B.beat<=pos){if(!B.free||B.beat<B.t0-.01)B.flash=1;if(B.beat<B.t0-.01)B.count++;B.beat+=B.p}
+ // ticks are booked just ahead of time so they land exactly on the beat: loud on the main beats, soft on the counts in between
+ while(B.sub<=pos+.12*bps){const x=B.sub,lead=x<B.t0-.01,on=(v,m)=>{const q=((v%m)+m)%m;return q<.01||m-q<.01},main=on(x-B.from,B.p),first=B.bar&&on(x-B.pick,B.bar);if(x<=steps.at(-1).t+steps.at(-1).d&&(lead||!B.free))click((x-pos)/bps,first?91:main?86:79,(lead?2:1)*(first?.11:main?.08:.035));B.sub+=B.u}
  while(idx<steps.length&&(steps[idx].t+WIN*bps<pos||!beatOpen(idx))){for(const n of steps[idx].ns)if(B.r[idx][n]===undefined){B.r[idx][n]=0;B.miss++;B.run=0}idx++}
  const on=idx<steps.length&&steps[idx].t-pos<=1.1*bps?idx:-1;if(on!==B.cueAt){B.cueAt=on;B.cue=on<0?[]:steps[on].ns;setLit(B.cue)}
  B.pops.forEach(x=>x.a-=dt*1.5);B.pops=B.pops.filter(x=>x.a>0);
@@ -833,7 +837,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)
  const target=G?(G.cue!==undefined?[G.cue]:[]):L&&mode==='lesson'?L.targets:mode==='wait'?(shown?steps[idx].ns:[]):mode==='beat'?B.cue:mode==='demo'&&idx?steps[idx-1].ns:[];
  g.textAlign='center';g.textBaseline='middle';
  if(mode==='beat')beatLine(line,w);
- steps.forEach((s,i)=>{const played=mode!=='demo'&&i<idx;const y=line-(s.t-pos)*ppb,len=Math.max(26,s.d*ppb-6);if(y<0||y-len>line)return;
+ steps.forEach((s,i)=>{const played=mode!=='demo'&&i<idx;const y=line-(mode==='beat'?7:0)-(s.t-pos)*ppb,len=Math.max(26,s.d*ppb-6);if(y<0||y-len>line)return;
   for(const n of s.ns){const q=at(n);if(!q)continue;const bq=mode==='beat'?B.r[i][n]:undefined;g.fillStyle=bq===0?'#c3c9dc':bq?'#fff':mode==='beat'&&i===idx&&B.cue.length?'#ff3b47':mode==='wait'&&i===idx&&shown?'#ff3b47':hue(n);g.beginPath();g.roundRect(q.x+3,y-len,q.w-6,len,14);g.save();g.clip();g.fillRect(0,0,w,line);g.strokeStyle='#23245c';g.lineWidth=5;g.stroke();g.restore();
    if(played?line-(y-len)>30:y-13<line){g.fillStyle='#23245c';g.font='bold 19px "Chalkboard SE","Comic Sans MS",sans-serif';g.fillText(NAMES[n%12],q.x+q.w/2,Math.min(y,line)-14)}}});
  if(mode==='record')for(const x of draft.notes){const q=at(x.n),v=line/5000,y1=line-(x.e?(now-x.e)*v:0),y0=line-(now-x.s)*v;if(!q||y1<0)continue;g.fillStyle=hue(x.n);g.strokeStyle='#23245c';g.lineWidth=3;g.beginPath();g.roundRect(q.x+2,y0,q.w-4,Math.max(6,y1-y0),8);g.fill();g.stroke()}
