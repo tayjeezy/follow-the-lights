@@ -126,7 +126,7 @@ SOFTWARE.
 <span id="how" class="norec" role="group" aria-label="How to play"><button id="howWait" data-ic="hand">Wait for me</button><button id="howBeat" data-ic="music">Keep the beat</button></span>
 <select id="track" class="norec" aria-label="Part to play" hidden></select>
 <label id="easyL" class="norec" hidden>Version <select id="ver"><option value="easy">Easy</option><option value="white">Full, easier keys</option><option value="full">Original</option></select></label>
-<label class="norec">Speed <select id="speed"><option value=".5">Slow</option><option value=".75">Medium</option><option value="1" selected>Normal</option><option value="1.3">Fast</option></select></label>
+<label class="norec">Speed <select id="speed"><option value=".5">Slow</option><option value=".75">Medium</option><option value="1" selected>Normal</option><option value="1.2">Fast</option></select></label>
 <label><input id="sound" type="checkbox" checked> Computer sound</label>
 <button id="hintBtn" data-ic="question" hidden>Hint</button><button id="demo" class="norec" data-ic="eye">Show me</button><button id="go" class="main norec" data-ic="again">Start again</button><button id="stopRec" class="main" hidden data-ic="stop">Stop recording</button></div>
 <div id="coinPop" aria-hidden="true"></div><div id="coach" hidden></div><div id="stage"><canvas id="c"></canvas><div id="msg" hidden></div></div></section>
@@ -255,7 +255,7 @@ const keyOf=s=>(mine.includes(s)?'mine:':'')+s.name,bestOf=s=>who?who.best[keyOf
 function resetBest(s){s.best=0;kids.forEach(k=>delete k.best[keyOf(s)]);for(const v of SPEEDS){const o=beatKey(s,v);kids.forEach(k=>delete k.best[o]);delete best[o]}store.set('best',JSON.stringify(best));saveKids()}
 function setBest(s,v){if(who){who.best[keyOf(s)]=v;saveKids();drawMine();return drawBest()}if(mine.includes(s)){s.best=v;saveMine()}else{best[s.name]=v;store.set('best',JSON.stringify(best));drawBest()}}
 function bestRow(b,v){let e=b.querySelector('.best');if(!e){e=document.createElement('span');e.className='best';b.append(e)}e.innerHTML=ic('star').repeat(v)+ic('star-o').repeat(5-v);e.setAttribute('role','img');e.setAttribute('aria-label',v?'Best: '+v+' out of 5 stars':'No stars yet')}
-const SPEEDS=['.5','.75','1','1.3'],SPEEDN=['Slow','Medium','Normal','Fast'],beatKey=(s,v)=>`beat:${v}:${keyOf(s)}`,beatBest=s=>Math.max(0,...SPEEDS.map(v=>(who?who.best:best)[beatKey(s,v)]||0));
+const SPEEDS=['.5','.75','1','1.2'],SPEEDN=['Slow','Medium','Normal','Fast'],beatKey=(s,v)=>`beat:${v}:${keyOf(s)}`,beatBest=s=>Math.max(0,...SPEEDS.map(v=>(who?who.best:best)[beatKey(s,v)]||0));
 function songRow(b,s){bestRow(b,bestOf(s));const v=beatBest(s);let e=b.querySelector('.bs');if(!v)return e?.remove();if(!e){e=document.createElement('small');e.className='bs';b.append(e)}e.textContent='Beat score: '+v.toLocaleString()}
 function drawBest(){PLAYLIST.forEach(p=>songRow(p.card,p));drawFavs()}
 /* FUNNY LINES: add your own. NAME is swapped for one of the players, Mum or Dad. */
@@ -321,6 +321,8 @@ function beatDraw(at,line,w,dt){const F='px "Chalkboard SE","Comic Sans MS",sans
  if(pos<B.t0-.02){const z=B.count;g.fillStyle='#fff';g.strokeStyle='#23245c';g.lineWidth=5;g.beginPath();g.arc(96,line*.5,54+B.flash*8,0,7);g.fill();g.stroke();g.fillStyle='#23245c';g.font='bold '+(z?64:24)+F;g.fillText(z||'Ready?',96,line*.5+3)}}
 // one best score per person, over every speed; scores before this used full points on slow speeds
 if(store.get('beatPts','')!=='2'){for(const d of[best,...kids.map(k=>k.best)])for(const k in d){const m=k.match(/^beat:(\.5|\.75):/);if(m)d[k]=Math.round(d[k]*m[1])}store.set('best',JSON.stringify(best));saveKids();store.set('beatPts','2')}
+// Fast was 1.3 for a short while: carry those scores over at the new speed
+for(const d of[best,...kids.map(k=>k.best)])for(const k of Object.keys(d))if(k.startsWith('beat:1.3:')){const n=k.replace('1.3','1.2');d[n]=Math.max(d[n]||0,Math.round(d[k]*1.2/1.3));delete d[k];store.set('best',JSON.stringify(best));saveKids()}
 function board(s){const top=d=>SPEEDS.reduce((a,v,i)=>{const x=d[beatKey(s,v)]||0;return x>a.v?{v:x,sp:SPEEDN[i]}:a},{v:0,sp:''});
  return[...kids.map(k=>({k,name:k.name,pic:k.pic,...top(k.best)})),{k:null,name:'Guest',pic:'user-circle',...top(best)}].filter(x=>x.v).sort((a,b)=>b.v-a.v)}
 function drawBoard(box,s,isNew){const all=board(s),me=all.findIndex(x=>x.k===who);box.innerHTML='<h3>Top three</h3><ol></ol><p></p>';
